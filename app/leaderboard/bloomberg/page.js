@@ -60,14 +60,16 @@ export default function BloombergLeaderboard() {
   }
 
   const calculatePowerRating = (player) => {
-    const winPct = player.win_percentage || 0
-    const avgGoalDiff = player.avg_goal_diff || 0
-    const gamesPlayed = player.games_played || 0
-    const winComponent = (winPct / 100) * 50
-    const goalDiffNormalized = Math.max(0, Math.min(1, (avgGoalDiff + 3) / 6))
-    const netRatingComponent = goalDiffNormalized * 35
-    const experienceComponent = Math.min(15, (gamesPlayed / 20) * 15)
-    return Math.min(100, Math.round((winComponent + netRatingComponent + experienceComponent) * 10) / 10)
+    const GP = player.games_played || 0
+    const NET = player.avg_goal_diff || 0
+    const WIN_PCT = player.win_percentage || 0
+    const K = 8 // Bayesian prior weight
+    const adjNET = (NET * GP) / (GP + K)
+    const adjWinPct = ((WIN_PCT * GP) + (50 * K)) / (GP + K)
+    const skillScore = Math.max(0, Math.min(70, 35 + (adjNET * 17.5)))
+    const winScore = Math.max(0, Math.min(20, (adjWinPct - 30) * 0.5))
+    const confidence = (GP / (GP + K)) * 10
+    return Math.round((skillScore + winScore + confidence) * 10) / 10
   }
 
   const fetchPlayerGames = async (playerId, playerName, playerCountry) => {

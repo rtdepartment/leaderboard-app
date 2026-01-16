@@ -55,17 +55,28 @@ export default function TeamBuilderPage() {
   }
 
   const calculatePowerRating = (player) => {
-    const winPct = player.win_percentage || 0
-    const avgGoalDiff = player.avg_goal_diff || 0
-    const gamesPlayed = player.games_played || 0
+    const GP = player.games_played || 0
+    const NET = player.avg_goal_diff || 0
+    const WIN_PCT = player.win_percentage || 0
 
-    const winComponent = (winPct / 100) * 50
-    const goalDiffNormalized = Math.max(0, Math.min(1, (avgGoalDiff + 3) / 6))
-    const netRatingComponent = goalDiffNormalized * 35
-    const experienceComponent = Math.min(15, (gamesPlayed / 20) * 15)
+    // Bayesian prior: assume K games of average performance
+    // This regresses small samples toward the mean
+    const K = 8
 
-    const totalPower = winComponent + netRatingComponent + experienceComponent
-    return Math.min(100, Math.round(totalPower * 10) / 10)
+    // Regressed stats (pulled toward average for small samples)
+    const adjNET = (NET * GP) / (GP + K)
+    const adjWinPct = ((WIN_PCT * GP) + (50 * K)) / (GP + K)
+
+    // SKILL (0-70): Based on regressed NET rating
+    const skillScore = Math.max(0, Math.min(70, 35 + (adjNET * 17.5)))
+
+    // WIN IMPACT (0-20): Regressed win% above baseline
+    const winScore = Math.max(0, Math.min(20, (adjWinPct - 30) * 0.5))
+
+    // CONFIDENCE (0-10): Sample size confidence
+    const confidence = (GP / (GP + K)) * 10
+
+    return Math.round((skillScore + winScore + confidence) * 10) / 10
   }
 
   const getCountryFlag = (countryCode) => {
