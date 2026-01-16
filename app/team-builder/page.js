@@ -198,83 +198,115 @@ export default function TeamBuilderPage() {
     setBalanceInfo(null)
   }
 
-  // Karmarkar-Karp inspired differencing algorithm for optimal team balance
+  // Calculate player style score (-1 = defensive, +1 = offensive)
+  const calculateStyle = (off, def) => {
+    if (off === null || def === null) return 0
+    return (off - def) / (off + def + 0.1)
+  }
+
+  // Multi-dimensional team balancing algorithm
   const balanceTeams = () => {
     if (matchedPlayers.length < 2) return
 
     const players = matchedPlayers.map(p => ({
       id: p.id,
-      power: p.power_rating
+      power: p.power_rating,
+      off: p.stats?.avg_goals_for ?? 2.5,
+      def: p.stats?.avg_goals_against ?? 2.5,
+      style: calculateStyle(p.stats?.avg_goals_for ?? null, p.stats?.avg_goals_against ?? null)
     }))
 
     const totalPlayers = players.length
     const teamSizeA = Math.ceil(totalPlayers / 2)
     const teamSizeB = Math.floor(totalPlayers / 2)
 
+    // Helper functions for team stats
+    const getTeamStats = (teamIds) => {
+      const teamPlayers = teamIds.map(id => players.find(p => p.id === id))
+      return {
+        power: teamPlayers.reduce((sum, p) => sum + p.power, 0),
+        off: teamPlayers.reduce((sum, p) => sum + p.off, 0),
+        def: teamPlayers.reduce((sum, p) => sum + p.def, 0),
+        avgStyle: teamPlayers.length > 0
+          ? teamPlayers.reduce((sum, p) => sum + p.style, 0) / teamPlayers.length
+          : 0
+      }
+    }
+
+    // Calculate balance cost (lower is better)
+    const getBalanceCost = (teamAIds, teamBIds) => {
+      const statsA = getTeamStats(teamAIds)
+      const statsB = getTeamStats(teamBIds)
+
+      const powerDiff = Math.abs(statsA.power - statsB.power)
+      const offDiff = Math.abs(statsA.off - statsB.off)
+      const defDiff = Math.abs(statsA.def - statsB.def)
+      const styleDiff = Math.abs(statsA.avgStyle - statsB.avgStyle)
+
+      // Weighted cost: power matters most, then style, then off/def
+      return powerDiff * 1.0 + styleDiff * 40 + offDiff * 3 + defDiff * 3
+    }
+
     // Sort players by power rating (descending)
     const sortedPlayers = [...players].sort((a, b) => b.power - a.power)
 
-    // Greedy algorithm with optimization
-    // Alternate assignment while trying to keep teams balanced
+    // Initial assignment using snake draft
     let teamAPlayers = []
     let teamBPlayers = []
-    let teamASum = 0
-    let teamBSum = 0
 
     sortedPlayers.forEach((player, index) => {
-      // For first few picks, use snake draft (1-2-2-1 pattern)
       if (index < 4) {
+        // Snake draft for first 4: 1-2-2-1
         if (index === 0 || index === 3) {
           teamAPlayers.push(player.id)
-          teamASum += player.power
         } else {
           teamBPlayers.push(player.id)
-          teamBSum += player.power
         }
       } else {
-        // After initial picks, assign to team with lower total
-        // But respect team size limits
+        // Greedy: assign to team with lower power, respecting size limits
         const canAddToA = teamAPlayers.length < teamSizeA
         const canAddToB = teamBPlayers.length < teamSizeB
+        const statsA = getTeamStats(teamAPlayers)
+        const statsB = getTeamStats(teamBPlayers)
 
         if (canAddToA && canAddToB) {
-          if (teamASum <= teamBSum) {
+          if (statsA.power <= statsB.power) {
             teamAPlayers.push(player.id)
-            teamASum += player.power
           } else {
             teamBPlayers.push(player.id)
-            teamBSum += player.power
           }
         } else if (canAddToA) {
           teamAPlayers.push(player.id)
-          teamASum += player.power
         } else if (canAddToB) {
           teamBPlayers.push(player.id)
-          teamBSum += player.power
         }
       }
     })
 
-    // Local search optimization - try swaps to improve balance
+    // Local search optimization - try swaps to minimize balance cost
     let improved = true
-    while (improved) {
+    let iterations = 0
+    const maxIterations = 100 // Prevent infinite loops
+
+    while (improved && iterations < maxIterations) {
       improved = false
+      iterations++
+      const currentCost = getBalanceCost(teamAPlayers, teamBPlayers)
+
       for (let i = 0; i < teamAPlayers.length; i++) {
         for (let j = 0; j < teamBPlayers.length; j++) {
-          const playerA = players.find(p => p.id === teamAPlayers[i])
-          const playerB = players.find(p => p.id === teamBPlayers[j])
+          // Try swapping players
+          const newTeamA = [...teamAPlayers]
+          const newTeamB = [...teamBPlayers]
+          const tempId = newTeamA[i]
+          newTeamA[i] = newTeamB[j]
+          newTeamB[j] = tempId
 
-          const currentDiff = Math.abs(teamASum - teamBSum)
-          const newTeamASum = teamASum - playerA.power + playerB.power
-          const newTeamBSum = teamBSum - playerB.power + playerA.power
-          const newDiff = Math.abs(newTeamASum - newTeamBSum)
+          const newCost = getBalanceCost(newTeamA, newTeamB)
 
-          if (newDiff < currentDiff) {
-            // Swap improves balance
-            teamAPlayers[i] = playerB.id
-            teamBPlayers[j] = playerA.id
-            teamASum = newTeamASum
-            teamBSum = newTeamBSum
+          if (newCost < currentCost - 0.01) {
+            teamAPlayers = newTeamA
+            teamBPlayers = newTeamB
             improved = true
             break
           }
@@ -287,18 +319,31 @@ export default function TeamBuilderPage() {
     setTeamB(teamBPlayers)
     setUnassigned([])
 
-    // Calculate balance info
-    const avgA = teamAPlayers.length > 0 ? teamASum / teamAPlayers.length : 0
-    const avgB = teamBPlayers.length > 0 ? teamBSum / teamBPlayers.length : 0
-    const powerDiff = Math.abs(teamASum - teamBSum)
-    const balanceScore = Math.max(0, 100 - powerDiff * 2)
+    // Calculate final balance info
+    const statsA = getTeamStats(teamAPlayers)
+    const statsB = getTeamStats(teamBPlayers)
+    const powerDiff = Math.abs(statsA.power - statsB.power)
+    const offDiff = Math.abs(statsA.off - statsB.off)
+    const defDiff = Math.abs(statsA.def - statsB.def)
+
+    // Balance score considers power (60%), off (20%), def (20%)
+    const powerScore = Math.max(0, 100 - powerDiff * 2)
+    const offScore = Math.max(0, 100 - offDiff * 10)
+    const defScore = Math.max(0, 100 - defDiff * 10)
+    const balanceScore = powerScore * 0.6 + offScore * 0.2 + defScore * 0.2
 
     setBalanceInfo({
-      teamATotal: Math.round(teamASum * 10) / 10,
-      teamBTotal: Math.round(teamBSum * 10) / 10,
-      teamAAvg: Math.round(avgA * 10) / 10,
-      teamBAvg: Math.round(avgB * 10) / 10,
+      teamATotal: Math.round(statsA.power * 10) / 10,
+      teamBTotal: Math.round(statsB.power * 10) / 10,
+      teamAAvg: Math.round((statsA.power / teamAPlayers.length) * 10) / 10,
+      teamBAvg: Math.round((statsB.power / teamBPlayers.length) * 10) / 10,
+      teamAOff: Math.round(statsA.off * 10) / 10,
+      teamBOff: Math.round(statsB.off * 10) / 10,
+      teamADef: Math.round(statsA.def * 10) / 10,
+      teamBDef: Math.round(statsB.def * 10) / 10,
       powerDiff: Math.round(powerDiff * 10) / 10,
+      offDiff: Math.round(offDiff * 10) / 10,
+      defDiff: Math.round(defDiff * 10) / 10,
       balanceScore: Math.round(balanceScore)
     })
 
@@ -375,27 +420,42 @@ export default function TeamBuilderPage() {
 
   const recalculateBalance = () => {
     setTimeout(() => {
-      const getTeamPower = (teamIds) => {
-        return teamIds.reduce((sum, id) => {
+      const getTeamStats = (teamIds) => {
+        let power = 0, off = 0, def = 0
+        teamIds.forEach(id => {
           const player = matchedPlayers.find(p => p.id === id)
-          return sum + (player?.power_rating || 50)
-        }, 0)
+          power += player?.power_rating || 50
+          off += player?.stats?.avg_goals_for ?? 2.5
+          def += player?.stats?.avg_goals_against ?? 2.5
+        })
+        return { power, off, def }
       }
 
-      const teamASum = getTeamPower(teamA)
-      const teamBSum = getTeamPower(teamB)
-      const avgA = teamA.length > 0 ? teamASum / teamA.length : 0
-      const avgB = teamB.length > 0 ? teamBSum / teamB.length : 0
-      const powerDiff = Math.abs(teamASum - teamBSum)
-      const balanceScore = Math.max(0, 100 - powerDiff * 2)
+      const statsA = getTeamStats(teamA)
+      const statsB = getTeamStats(teamB)
+      const powerDiff = Math.abs(statsA.power - statsB.power)
+      const offDiff = Math.abs(statsA.off - statsB.off)
+      const defDiff = Math.abs(statsA.def - statsB.def)
+
+      // Balance score considers power (60%), off (20%), def (20%)
+      const powerScore = Math.max(0, 100 - powerDiff * 2)
+      const offScore = Math.max(0, 100 - offDiff * 10)
+      const defScore = Math.max(0, 100 - defDiff * 10)
+      const balanceScore = powerScore * 0.6 + offScore * 0.2 + defScore * 0.2
 
       if (teamA.length > 0 || teamB.length > 0) {
         setBalanceInfo({
-          teamATotal: Math.round(teamASum * 10) / 10,
-          teamBTotal: Math.round(teamBSum * 10) / 10,
-          teamAAvg: Math.round(avgA * 10) / 10,
-          teamBAvg: Math.round(avgB * 10) / 10,
+          teamATotal: Math.round(statsA.power * 10) / 10,
+          teamBTotal: Math.round(statsB.power * 10) / 10,
+          teamAAvg: teamA.length > 0 ? Math.round((statsA.power / teamA.length) * 10) / 10 : 0,
+          teamBAvg: teamB.length > 0 ? Math.round((statsB.power / teamB.length) * 10) / 10 : 0,
+          teamAOff: Math.round(statsA.off * 10) / 10,
+          teamBOff: Math.round(statsB.off * 10) / 10,
+          teamADef: Math.round(statsA.def * 10) / 10,
+          teamBDef: Math.round(statsB.def * 10) / 10,
           powerDiff: Math.round(powerDiff * 10) / 10,
+          offDiff: Math.round(offDiff * 10) / 10,
+          defDiff: Math.round(defDiff * 10) / 10,
           balanceScore: Math.round(balanceScore)
         })
       }
@@ -452,6 +512,9 @@ ${getPlayerNames(teamB) || 'No players'}`
       return '#ef4444' // Red
     }
 
+    const off = player.stats?.avg_goals_for ?? null
+    const def = player.stats?.avg_goals_against ?? null
+
     return (
       <div
         draggable="true"
@@ -484,15 +547,28 @@ ${getPlayerNames(teamB) || 'No players'}`
         <span className="flex-1 text-white font-medium">{player.name}</span>
 
         {showPower && showStats && (
-          <span
-            className="text-sm font-bold px-2 py-0.5 rounded"
-            style={{
-              color: getPowerColor(player.power_rating),
-              background: `${getPowerColor(player.power_rating)}20`
-            }}
-          >
-            {player.power_rating}
-          </span>
+          <div className="flex items-center gap-2">
+            {off !== null && def !== null && (
+              <div className="flex items-center gap-1 text-xs">
+                <span style={{ color: '#22c55e' }} title="Offensive Rating">
+                  {off.toFixed(1)}
+                </span>
+                <span className="text-neutral-600">/</span>
+                <span style={{ color: '#ef4444' }} title="Defensive Rating">
+                  {def.toFixed(1)}
+                </span>
+              </div>
+            )}
+            <span
+              className="text-sm font-bold px-2 py-0.5 rounded"
+              style={{
+                color: getPowerColor(player.power_rating),
+                background: `${getPowerColor(player.power_rating)}20`
+              }}
+            >
+              {player.power_rating}
+            </span>
+          </div>
         )}
 
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -582,7 +658,7 @@ ${getPlayerNames(teamB) || 'No players'}`
   }
 
   // Team panel component
-  const TeamPanel = ({ title, teamIds, teamKey, color, total, avg }) => (
+  const TeamPanel = ({ title, teamIds, teamKey, color, total, avg, off, def }) => (
     <div
       onDragOver={handleDragOver}
       onDrop={(e) => handleDrop(e, teamKey)}
@@ -606,7 +682,11 @@ ${getPlayerNames(teamB) || 'No players'}`
             <div className="text-sm font-bold" style={{ color: '#fbbf24' }}>
               PWR {total}
             </div>
-            <div className="text-xs text-neutral-400">avg {avg}</div>
+            <div className="flex items-center justify-end gap-2 text-xs mt-1">
+              <span style={{ color: '#22c55e' }} title="Total Offensive Rating">OFF {off}</span>
+              <span className="text-neutral-600">/</span>
+              <span style={{ color: '#ef4444' }} title="Total Defensive Rating">DEF {def}</span>
+            </div>
           </div>
         )}
       </div>
@@ -829,7 +909,7 @@ ${getPlayerNames(teamB) || 'No players'}`
               {/* Balance Score */}
               {balanceInfo && (
                 <div
-                  className="rounded-xl p-4 flex items-center justify-between"
+                  className="rounded-xl p-4"
                   style={{
                     background: balanceInfo.balanceScore >= 80
                       ? 'linear-gradient(135deg, rgba(34,197,94,0.1) 0%, transparent 100%)'
@@ -837,19 +917,39 @@ ${getPlayerNames(teamB) || 'No players'}`
                     border: `1px solid ${balanceInfo.balanceScore >= 80 ? 'rgba(34,197,94,0.3)' : 'rgba(234,179,8,0.3)'}`
                   }}
                 >
-                  <div>
-                    <span className="text-sm text-neutral-400">Balance Score</span>
-                    <div
-                      className="text-3xl font-bold"
-                      style={{ color: balanceInfo.balanceScore >= 80 ? '#22c55e' : '#eab308' }}
-                    >
-                      {balanceInfo.balanceScore}%
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-sm text-neutral-400">Balance Score</span>
+                      <div
+                        className="text-3xl font-bold"
+                        style={{ color: balanceInfo.balanceScore >= 80 ? '#22c55e' : '#eab308' }}
+                      >
+                        {balanceInfo.balanceScore}%
+                      </div>
+                    </div>
+                    <div className="text-right text-sm">
+                      <div className="text-neutral-400">
+                        Teams: {teamA.length} vs {teamB.length}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right text-sm text-neutral-400">
-                    <div>Power Difference: <span className="text-white">{balanceInfo.powerDiff}</span></div>
-                    <div className="mt-1">
-                      Teams: {teamA.length} vs {teamB.length}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                    <div className="flex items-center gap-4 text-xs">
+                      <div>
+                        <span className="text-neutral-500">PWR </span>
+                        <span className="text-white font-medium">{balanceInfo.powerDiff}</span>
+                      </div>
+                      <div>
+                        <span style={{ color: '#22c55e' }}>OFF </span>
+                        <span className="text-white font-medium">{balanceInfo.offDiff}</span>
+                      </div>
+                      <div>
+                        <span style={{ color: '#ef4444' }}>DEF </span>
+                        <span className="text-white font-medium">{balanceInfo.defDiff}</span>
+                      </div>
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      difference between teams
                     </div>
                   </div>
                 </div>
@@ -888,6 +988,8 @@ ${getPlayerNames(teamB) || 'No players'}`
                   color="#525252"
                   total={balanceInfo?.teamATotal}
                   avg={balanceInfo?.teamAAvg}
+                  off={balanceInfo?.teamAOff}
+                  def={balanceInfo?.teamADef}
                 />
                 <TeamPanel
                   title="White Team"
@@ -896,6 +998,8 @@ ${getPlayerNames(teamB) || 'No players'}`
                   color="#f5f5f5"
                   total={balanceInfo?.teamBTotal}
                   avg={balanceInfo?.teamBAvg}
+                  off={balanceInfo?.teamBOff}
+                  def={balanceInfo?.teamBDef}
                 />
               </div>
 
