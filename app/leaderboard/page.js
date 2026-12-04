@@ -112,11 +112,13 @@ export default function LeaderboardPage() {
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState(null)
+  const [lineupsOpen, setLineupsOpen] = useState(false)
 
   const loadBoard = async id => {
     setLoading(true)
     setFailed(false)
     setOpenId(null)
+    setLineupsOpen(false)
     try {
       const { players, games, gamePlayers } = await fetchSeasonData(supabase, id)
       setBoard(buildSeasonBoard(players, games, gamePlayers, { minGames: MIN_GAMES }))
@@ -187,20 +189,43 @@ export default function LeaderboardPage() {
         </div>
 
         {!loading && last && (
-          <section className="final" aria-label="Last result">
-            <div>
+          <section className={`final${lineupsOpen ? ' open' : ''}`} aria-label="Last result">
+            <button type="button" className="hit" aria-expanded={lineupsOpen} aria-controls="lineups"
+              onClick={() => setLineupsOpen(!lineupsOpen)}>
               <span className="tag">Final · {longDate(last.date)}</span>
-              <div className="score">
+              <span className="score">
                 <span className="team"><Shirt />White</span>
                 <span className={last.white >= last.black ? 'hi' : 'lo'}>{last.white}</span>
                 <span className="dash">–</span>
                 <span className={last.black >= last.white ? 'hi' : 'lo'}>{last.black}</span>
                 <span className="team">Black<Shirt dark /></span>
-              </div>
-            </div>
+              </span>
+              <span className="see">
+                <span>{lineupsOpen ? 'Hide who played' : 'See who played'}</span>
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </button>
             <div className="lines">
               <b>White:</b> {last.whitePlayers.map(cap).join(', ')}<br />
               <b>Black:</b> {last.blackPlayers.map(cap).join(', ')}
+            </div>
+            <div className="roster" id="lineups" aria-hidden={!lineupsOpen}>
+              <div className="roster-in">
+                <div className="cols">
+                  {[['White', last.whiteLineup, last.white > last.black], ['Black', last.blackLineup, last.black > last.white]].map(([team, lineup, won]) => (
+                    <div className="col" key={team}>
+                      <h3><Shirt dark={team === 'Black'} />{team}{won && <span className="won">Won</span>}</h3>
+                      <ul>
+                        {lineup.map(pl => (
+                          <li key={pl.player_id}><span className="who">{pl.name}</span><Flag code={pl.country} width={20} /></li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
         )}

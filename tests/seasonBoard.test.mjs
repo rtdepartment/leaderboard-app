@@ -19,11 +19,22 @@ const gamePlayers = [
 test('board: last game uses team A = White and lists both line-ups', () => {
   const board = buildSeasonBoard(players, games, gamePlayers, { minGames: 3 })
   assert.equal(board.gameCount, 3)
-  assert.deepEqual(board.lastGame, {
+  const { date, white, black, whitePlayers, blackPlayers } = board.lastGame
+  assert.deepEqual({ date, white, black, whitePlayers, blackPlayers }, {
     date: '2026-11-05', white: 1, black: 4,
     whitePlayers: ['p1', 'p2', 'p6'], blackPlayers: ['p3', 'p4', 'p7'],
   })
   assert.equal(board.previousDate, '2026-11-03')
+})
+
+test('board: last game line-ups carry player id and country for flags and links', () => {
+  const board = buildSeasonBoard(players, games, gamePlayers, { minGames: 3 })
+  assert.deepEqual(board.lastGame.whiteLineup, [
+    { player_id: 1, name: 'p1', country: 'US' },
+    { player_id: 2, name: 'p2', country: null },
+    { player_id: 6, name: 'p6', country: null },
+  ])
+  assert.deepEqual(board.lastGame.blackLineup.map(p => p.player_id), [3, 4, 7])
 })
 
 test('board: ranked players first in rating order, others unranked with their games', () => {
