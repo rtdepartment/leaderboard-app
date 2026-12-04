@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { fetchAllTimeImpactRatings } from '@/lib/impactRating'
 
 export default function TeamBuilderPage() {
   const [playerInput, setPlayerInput] = useState('')
@@ -41,42 +42,24 @@ export default function TeamBuilderPage() {
       .from('player_stats')
       .select('*')
 
-    if (!playersError && !statsError) {
+    // Impact Rating over all seasons: the best predictor for balancing teams.
+    let ratings = null
+    try {
+      ratings = await fetchAllTimeImpactRatings(supabase)
+    } catch (error) {
+      console.error('Error computing ratings:', error)
+    }
+
+    if (!playersError && !statsError && ratings) {
       setAllPlayers(playersData || [])
-      // Calculate power rating for each player
       const statsWithPower = (statsData || []).map(player => ({
         ...player,
-        power_rating: calculatePowerRating(player)
+        power_rating: ratings.get(player.player_id)?.rating ?? 50
       }))
       setPlayerStats(statsWithPower)
     }
 
     setLoading(false)
-  }
-
-  const calculatePowerRating = (player) => {
-    const GP = player.games_played || 0
-    const NET = player.avg_goal_diff || 0
-    const WIN_PCT = player.win_percentage || 0
-
-    // Bayesian prior: assume K games of average performance
-    // This regresses small samples toward the mean
-    const K = 8
-
-    // Regressed stats (pulled toward average for small samples)
-    const adjNET = (NET * GP) / (GP + K)
-    const adjWinPct = ((WIN_PCT * GP) + (50 * K)) / (GP + K)
-
-    // SKILL (0-70): Based on regressed NET rating
-    const skillScore = Math.max(0, Math.min(70, 35 + (adjNET * 17.5)))
-
-    // WIN IMPACT (0-20): Regressed win% above baseline
-    const winScore = Math.max(0, Math.min(20, (adjWinPct - 30) * 0.5))
-
-    // CONFIDENCE (0-10): Sample size confidence
-    const confidence = (GP / (GP + K)) * 10
-
-    return Math.round((skillScore + winScore + confidence) * 10) / 10
   }
 
   const getCountryFlag = (countryCode) => {
@@ -181,7 +164,7 @@ export default function TeamBuilderPage() {
         matched.push({
           ...bestMatch,
           stats: stats || null,
-          power_rating: stats?.power_rating || 50, // Default to 50 if no stats
+          power_rating: stats?.power_rating ?? 50, // Default to 50 (average) if no stats
           inputName: inputName
         })
         usedPlayerIds.add(bestMatch.id)
@@ -424,7 +407,7 @@ export default function TeamBuilderPage() {
         let power = 0, off = 0, def = 0
         teamIds.forEach(id => {
           const player = matchedPlayers.find(p => p.id === id)
-          power += player?.power_rating || 50
+          power += player?.power_rating ?? 50
           off += player?.stats?.avg_goals_for ?? 2.5
           def += player?.stats?.avg_goals_against ?? 2.5
         })

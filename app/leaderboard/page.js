@@ -28,7 +28,7 @@ export default function LeaderboardPage() {
     DEF: { title: "Defensive Rating", description: "Avg goals conceded per game" },
     NET: { title: "Net Rating", description: "OFF minus DEF per game" },
     STREAK: { title: "Current Streak", description: "Consecutive W/L results" },
-    POWER: { title: "Power Index", description: "Composite performance metric (0-100)" },
+    POWER: { title: "Impact Rating", description: "Goals per game a player adds, adjusted for teammates and opponents. 50 = average, +40 per goal (0-100)" },
     LAST: { title: "Last Played", description: "Most recent match date" }
   }
 
@@ -116,39 +116,14 @@ export default function LeaderboardPage() {
     const statsWithStreaks = []
     for (const player of playerStats) {
       let streak = player.current_streak || '-'
-      const power = calculatePowerRating(player)
       statsWithStreaks.push({
         ...player,
         current_streak: streak,
-        power_rating: power
+        // Impact Rating (lib/impactRating.js), this season only.
+        power_rating: player.rating
       })
     }
     return statsWithStreaks
-  }
-
-  const calculatePowerRating = (player) => {
-    const GP = player.games_played || 0
-    const NET = player.avg_goal_diff || 0
-    const WIN_PCT = player.win_percentage || 0
-
-    // Bayesian prior: assume K games of average performance
-    // This regresses small samples toward the mean
-    const K = 8
-
-    // Regressed stats (pulled toward average for small samples)
-    const adjNET = (NET * GP) / (GP + K)
-    const adjWinPct = ((WIN_PCT * GP) + (50 * K)) / (GP + K)
-
-    // SKILL (0-70): Based on regressed NET rating
-    const skillScore = Math.max(0, Math.min(70, 35 + (adjNET * 17.5)))
-
-    // WIN IMPACT (0-20): Regressed win% above baseline
-    const winScore = Math.max(0, Math.min(20, (adjWinPct - 30) * 0.5))
-
-    // CONFIDENCE (0-10): Sample size confidence
-    const confidence = (GP / (GP + K)) * 10
-
-    return Math.round((skillScore + winScore + confidence) * 10) / 10
   }
 
   const fetchPlayerGames = async (playerId, playerName, playerCountry) => {
@@ -211,10 +186,13 @@ export default function LeaderboardPage() {
     setPlayerGames([])
   }
 
+  // Players below minGames are listed after the ranked players, marked provisional.
   // Early in a season nobody has minGames yet; lower the bar to the most games anyone has played.
   const mostGames = Math.max(0, ...stats.map(p => p.games_played || 0))
   const effectiveMinGames = Math.min(minGames, mostGames)
-  const sortedStats = [...stats].filter(player => player.games_played >= effectiveMinGames).sort((a, b) => {
+  const isRanked = player => player.games_played >= effectiveMinGames
+  const sortedStats = [...stats].sort((a, b) => {
+    if (isRanked(a) !== isRanked(b)) return isRanked(a) ? -1 : 1
     switch(sortBy) {
       case 'name': return a.name.localeCompare(b.name)
       case 'games_played': return (b.games_played || 0) - (a.games_played || 0)
@@ -252,7 +230,7 @@ export default function LeaderboardPage() {
         </div>
       )
     }
-    return <span className="text-sm text-zinc-500 w-8 text-center tabular-nums">{rank}</span>
+    return <span className="text-sm text-zinc-500 w-8 text-center tabular-nums">{rank ?? '–'}</span>
   }
 
   // Power Rating component with premium styling
@@ -293,7 +271,8 @@ export default function LeaderboardPage() {
           ...bgStyle,
           ...glowStyle,
           minWidth: '52px',
-          border: rank <= 3 ? '1px solid rgba(255,255,255,0.1)' : 'none'
+          border: rank !== null && rank <= 3 ? '1px solid rgba(255,255,255,0.1)' : 'none',
+          opacity: rank === null ? 0.6 : 1
         }}
       >
         <span
@@ -476,7 +455,7 @@ export default function LeaderboardPage() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
               >
-                <option value="default">Power Index</option>
+                <option value="default">Impact Rating</option>
                 <option value="name">Name</option>
                 <option value="games_played">Games Played</option>
                 <option value="wins">Wins</option>
@@ -545,7 +524,7 @@ export default function LeaderboardPage() {
                   <ColumnHeader label="DEF" tooltipKey="DEF" className="hidden lg:table-cell" />
                   <ColumnHeader label="NET" tooltipKey="NET" />
                   <ColumnHeader label="STRK" tooltipKey="STREAK" />
-                  <ColumnHeader label="PWR" tooltipKey="POWER" highlight />
+                  <ColumnHeader label="RTG" tooltipKey="POWER" highlight />
                   <ColumnHeader label="Last" tooltipKey="LAST" className="hidden sm:table-cell" />
                 </tr>
               </thead>
@@ -558,9 +537,10 @@ export default function LeaderboardPage() {
                   </tr>
                 )}
                 {sortedStats.map((player, index) => {
-                  const rank = index + 1
+                  const provisional = !isRanked(player)
+                  const rank = provisional ? null : index + 1
                   const winPct = player.win_percentage || 0
-                  const isTopThree = rank <= 3
+                  const isTopThree = rank !== null && rank <= 3
                   const animationDelay = mounted ? `${index * 30}ms` : '0ms'
 
                   return (
@@ -611,6 +591,14 @@ export default function LeaderboardPage() {
                           >
                             {player.name}
                           </span>
+                          {provisional && (
+                            <span
+                              className="text-[10px] uppercase tracking-wider text-zinc-500 border border-zinc-700 rounded px-1.5 py-0.5"
+                              title={`Fewer than ${effectiveMinGames} games: rating still settling, not ranked yet`}
+                            >
+                              provisional
+                            </span>
+                          )}
                         </button>
                       </td>
 
@@ -703,7 +691,7 @@ export default function LeaderboardPage() {
             <span className="hidden sm:inline">DEF: Defense</span>
             <span>NET: Net Rating</span>
             <span>STRK: Streak</span>
-            <span style={{ color: '#fbbf24' }}>PWR: Power Index</span>
+            <span style={{ color: '#fbbf24' }}>RTG: Impact Rating</span>
           </div>
         </footer>
       </div>
