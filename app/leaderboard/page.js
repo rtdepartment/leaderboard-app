@@ -2,10 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { fetchSeasons, fetchSeasonStats } from '@/lib/seasonStats'
 
 export default function LeaderboardPage() {
   const [stats, setStats] = useState([])
   const [loading, setLoading] = useState(true)
+  const [seasons, setSeasons] = useState([])
+  const [seasonId, setSeasonId] = useState(null)
   const [sortBy, setSortBy] = useState('default')
   const [minGames, setMinGames] = useState(5)
   const [activeTooltip, setActiveTooltip] = useState(null)
@@ -41,8 +44,33 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     setMounted(true)
-    fetchStats()
+    loadSeasons()
   }, [])
+
+  const loadSeasons = async () => {
+    try {
+      const list = await fetchSeasons(supabase)
+      setSeasons(list)
+      const current = list.find(s => s.is_current) || list[0]
+      if (current) {
+        setSeasonId(current.id)
+        await fetchStats(current.id)
+      } else {
+        setLoading(false)
+      }
+    } catch (error) {
+      console.error('Error fetching seasons:', error)
+      setLoading(false)
+    }
+  }
+
+  const changeSeason = (id) => {
+    setSeasonId(id)
+    closePlayerModal()
+    fetchStats(id)
+  }
+
+  const selectedSeason = seasons.find(s => s.id === seasonId)
 
   // Track horizontal scroll to hide swipe indicator
   useEffect(() => {
@@ -71,17 +99,15 @@ export default function LeaderboardPage() {
     }
   }
 
-  const fetchStats = async () => {
+  const fetchStats = async (id) => {
     setLoading(true)
-    const { data, error } = await supabase
-      .from('player_stats')
-      .select('*')
-
-    if (error) {
-      console.error('Error fetching stats:', error)
-    } else {
-      const statsWithStreaks = await calculateStreaksForPlayers(data || [])
+    try {
+      const data = await fetchSeasonStats(supabase, id)
+      const statsWithStreaks = await calculateStreaksForPlayers(data)
       setStats(statsWithStreaks)
+    } catch (error) {
+      console.error('Error fetching stats:', error)
+      setStats([])
     }
     setLoading(false)
   }
@@ -130,10 +156,18 @@ export default function LeaderboardPage() {
     setLoadingGames(true)
 
     try {
+      // Only this season's games.
+      const { data: seasonGames, error: seasonGamesError } = await supabase
+        .from('games')
+        .select('id')
+        .eq('season_id', seasonId)
+      if (seasonGamesError) throw seasonGamesError
+
       const { data: gamePlayerData, error: gpError } = await supabase
         .from('game_players')
         .select('game_id, team')
         .eq('player_id', playerId)
+        .in('game_id', (seasonGames || []).map(g => g.id))
         .order('game_id', { ascending: false })
         .limit(5)
 
@@ -177,7 +211,10 @@ export default function LeaderboardPage() {
     setPlayerGames([])
   }
 
-  const sortedStats = [...stats].filter(player => player.games_played >= minGames).sort((a, b) => {
+  // Early in a season nobody has minGames yet; lower the bar to the most games anyone has played.
+  const mostGames = Math.max(0, ...stats.map(p => p.games_played || 0))
+  const effectiveMinGames = Math.min(minGames, mostGames)
+  const sortedStats = [...stats].filter(player => player.games_played >= effectiveMinGames).sort((a, b) => {
     switch(sortBy) {
       case 'name': return a.name.localeCompare(b.name)
       case 'games_played': return (b.games_played || 0) - (a.games_played || 0)
@@ -388,7 +425,7 @@ export default function LeaderboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
               <p className="text-xs font-medium tracking-widest uppercase mb-2" style={{ color: '#fbbf24' }}>
-                Season Rankings
+                {selectedSeason ? `${selectedSeason.name} Season Rankings` : 'Season Rankings'}
               </p>
               <h1
                 className="text-3xl sm:text-4xl lg:text-5xl font-light tracking-tight"
@@ -410,6 +447,23 @@ export default function LeaderboardPage() {
               >
                 Team Balancer
               </a>
+              {seasons.length > 1 && (
+                <select
+                  aria-label="Season"
+                  className="appearance-none px-4 py-2.5 rounded-lg text-sm transition-all duration-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+                  style={{
+                    background: '#18181b',
+                    border: '1px solid #27272a',
+                    color: '#e4e4e7'
+                  }}
+                  value={seasonId ?? ''}
+                  onChange={(e) => changeSeason(Number(e.target.value))}
+                >
+                  {seasons.map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              )}
               <div className="flex items-center gap-3">
                 <span className="text-xs text-zinc-500 uppercase tracking-wider hidden sm:inline">Sort</span>
                 <select
@@ -496,6 +550,13 @@ export default function LeaderboardPage() {
                 </tr>
               </thead>
               <tbody>
+                {sortedStats.length === 0 && (
+                  <tr>
+                    <td colSpan={12} className="px-6 py-12 text-center text-sm text-zinc-500">
+                      No games recorded{selectedSeason ? ` for ${selectedSeason.name}` : ''} yet.
+                    </td>
+                  </tr>
+                )}
                 {sortedStats.map((player, index) => {
                   const rank = index + 1
                   const winPct = player.win_percentage || 0
