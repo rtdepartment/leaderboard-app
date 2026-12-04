@@ -32,12 +32,16 @@ function Shirt({ dark }) {
   )
 }
 
-function PlayerRow({ p, lead, minGames, since, open, onToggle }) {
+function PlayerRow({ p, lead, minGames, since, final, open, onToggle }) {
   const change = p.rating_change
   const needed = minGames - p.games_played
   let note = null
   if (p.rank == null) {
-    note = <span className="d">Not ranked yet · {p.games_played} of {minGames} games · {needed} more to get ranked</span>
+    note = final
+      ? <span className="d">Not ranked · {p.games_played} of {minGames} games</span>
+      : <span className="d">Not ranked yet · {p.games_played} of {minGames} games · {needed} more to get ranked</span>
+  } else if (final) {
+    note = null
   } else if (change == null) {
     note = <span className="d">New to the table</span>
   } else if (since) {
@@ -64,7 +68,7 @@ function PlayerRow({ p, lead, minGames, since, open, onToggle }) {
             <span className="who">{p.name}</span>
             {note}
           </span>
-          <span className="rt">{p.rating.toFixed(1)}<small>RATING</small></span>
+          <span className="rt">{(final ? p.power : p.rating).toFixed(1)}<small>{final ? 'POWER' : 'RATING'}</small></span>
         </span>
         <span className="cells">
           {cells.map(([label, value, tone]) => (
@@ -97,10 +101,10 @@ function PlayerRow({ p, lead, minGames, since, open, onToggle }) {
   )
 }
 
-const TableHead = () => (
+const TableHead = ({ final }) => (
   <div className="thead" aria-hidden="true">
     <span>#</span><span>Player</span><span>Games</span><span>W-L-D</span><span>Win %</span>
-    <span>+/-</span><span>Streak</span><span>Last played</span><span>Rating</span>
+    <span>+/-</span><span>Streak</span><span>Last played</span><span>{final ? 'Power' : 'Rating'}</span>
   </div>
 )
 
@@ -114,14 +118,17 @@ export default function LeaderboardPage() {
   const [openId, setOpenId] = useState(null)
   const [lineupsOpen, setLineupsOpen] = useState(false)
 
-  const loadBoard = async id => {
+  // A finished season keeps the order players saw then: the old Power Index.
+  // The Rating ranks the current season.
+  const loadBoard = async (id, list) => {
+    const finished = list.find(s => s.id === id)?.is_current === false
     setLoading(true)
     setFailed(false)
     setOpenId(null)
     setLineupsOpen(false)
     try {
       const { players, games, gamePlayers } = await fetchSeasonData(supabase, id)
-      setBoard(buildSeasonBoard(players, games, gamePlayers, { minGames: MIN_GAMES }))
+      setBoard(buildSeasonBoard(players, games, gamePlayers, { minGames: MIN_GAMES, rankBy: finished ? 'power' : 'rating' }))
     } catch (error) {
       console.error('Error loading leaderboard:', error)
       setBoard(null)
@@ -138,7 +145,7 @@ export default function LeaderboardPage() {
         const current = list.find(s => s.is_current) || list[0]
         if (!current) { setLoading(false); return }
         setSeasonId(current.id)
-        await loadBoard(current.id)
+        await loadBoard(current.id, list)
       } catch (error) {
         console.error('Error loading seasons:', error)
         setFailed(true)
@@ -156,11 +163,13 @@ export default function LeaderboardPage() {
   const unranked = visible.filter(p => p.rank == null)
   const totalUnranked = allRows.filter(p => p.rank == null).length
   const last = board?.lastGame
+  const final = board?.rankedBy === 'power'
 
   const rowProps = p => ({
     p,
     minGames: board.minGames,
     since: board.previousDate,
+    final,
     open: openId === p.player_id,
     onToggle: () => setOpenId(openId === p.player_id ? null : p.player_id),
   })
@@ -178,7 +187,7 @@ export default function LeaderboardPage() {
           </div>
           <div className="util">
             <label className="sel">
-              <select aria-label="Season" value={seasonId ?? ''} onChange={e => { const id = Number(e.target.value); setSeasonId(id); loadBoard(id) }}>
+              <select aria-label="Season" value={seasonId ?? ''} onChange={e => { const id = Number(e.target.value); setSeasonId(id); loadBoard(id, seasons) }}>
                 {seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
@@ -231,11 +240,13 @@ export default function LeaderboardPage() {
         )}
 
         <div className="sh">
-          <h2>Standings</h2>
-          <span className="ex">Ranked by <b>Rating</b> · 50 = average{board?.gameCount > 0 && ` · min ${board.minGames} game${board.minGames === 1 ? '' : 's'}`}</span>
+          <h2>{final ? 'Final table' : 'Standings'}</h2>
+          {final
+            ? <span className="ex">Season over · ranked by <b>Power Index</b>{` · min ${board.minGames} games`}</span>
+            : <span className="ex">Ranked by <b>Rating</b> · 50 = average{board?.gameCount > 0 && ` · min ${board.minGames} game${board.minGames === 1 ? '' : 's'}`}</span>}
         </div>
         <div className="board">
-          <TableHead />
+          <TableHead final={final} />
           {loading && [0, 1, 2, 3, 4].map(i => <div className="skel" key={i} />)}
           {!loading && failed && <div className="empty">Could not load the standings. Refresh to try again.</div>}
           {!loading && !failed && allRows.length === 0 && <div className="empty">No games recorded for {seasonName || 'this season'} yet.</div>}
@@ -246,11 +257,11 @@ export default function LeaderboardPage() {
         {!loading && totalUnranked > 0 && (
           <>
             <div className="sh prov">
-              <h2>Not ranked yet</h2>
-              <span className="ex">{totalUnranked} player{totalUnranked === 1 ? '' : 's'} · every game counts · ranked at {board.minGames} games</span>
+              <h2>{final ? 'Not ranked' : 'Not ranked yet'}</h2>
+              <span className="ex">{totalUnranked} player{totalUnranked === 1 ? '' : 's'} · {final ? `under ${board.minGames} games` : `every game counts · ranked at ${board.minGames} games`}</span>
             </div>
             <div className="board unranked">
-              <TableHead />
+              <TableHead final={final} />
               {unranked.length === 0 && <div className="empty">No unranked player matches “{query}”.</div>}
               {unranked.map(p => <PlayerRow key={p.player_id} {...rowProps(p)} />)}
             </div>
@@ -258,8 +269,9 @@ export default function LeaderboardPage() {
         )}
 
         <p className="foot">
-          Rating = net goals per game a player adds (team goals scored minus conceded), adjusted for teammates and opponents.
-          Scoring and stopping goals count the same. 50 is average. Tap a player to see their last games.
+          {final
+            ? 'Final table, ranked by the Power Index used during this season (goal difference per game, win % and games played). The Rating started in 2026-27. Tap a player to see their last games.'
+            : 'Rating = net goals per game a player adds (team goals scored minus conceded), adjusted for teammates and opponents. Scoring and stopping goals count the same. 50 is average. Tap a player to see their last games.'}
           {!loading && last && ` Through ${longDate(last.date)} · ${board.gameCount} game${board.gameCount === 1 ? '' : 's'}.`}
         </p>
       </div>

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildSeasonBoard } from '../lib/seasonStats.js'
+import { buildSeasonBoard, powerIndex } from '../lib/seasonStats.js'
 
 // 7 players; team A is White, team B is Black.
 const players = [1, 2, 3, 4, 5, 6, 7].map(id => ({ id, name: `p${id}`, nickname: null, country: id === 1 ? 'US' : null }))
@@ -78,6 +78,23 @@ test('board: early season lowers the games minimum to the most anyone has played
   assert.ok(board.rows.every(r => r.rank != null))
   assert.ok(board.rows.every(r => r.rating_change === null))
   assert.equal(board.previousDate, null)
+})
+
+test('powerIndex: the old formula, unchanged (Jon 2025-26 = 72.0, Vlad = 67.9)', () => {
+  assert.equal(powerIndex({ games_played: 15, avg_goal_diff: 1.13, win_percentage: 73.3 }), 72)
+  assert.equal(powerIndex({ games_played: 22, avg_goal_diff: 0.95, win_percentage: 59.1 }), 67.9)
+  assert.equal(powerIndex({ games_played: 0, avg_goal_diff: 0, win_percentage: 0 }), 45)
+})
+
+test('board: rankBy power orders the final table by the old Power Index', () => {
+  const board = buildSeasonBoard(players, games, gamePlayers, { minGames: 3, rankBy: 'power' })
+  assert.equal(board.rankedBy, 'power')
+  const ranked = board.rows.filter(r => r.rank != null)
+  assert.deepEqual(ranked.map(r => r.name).sort(), ['p1', 'p2', 'p3', 'p4', 'p6'])
+  for (const r of board.rows) assert.equal(r.power, powerIndex(r))
+  for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i - 1].power >= ranked[i].power)
+  assert.ok(board.rows.every(r => r.rating_change === null))
+  assert.equal(buildSeasonBoard(players, games, gamePlayers, { minGames: 3 }).rankedBy, 'rating')
 })
 
 test('board: empty season', () => {
