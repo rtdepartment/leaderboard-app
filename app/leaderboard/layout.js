@@ -5,8 +5,17 @@ const barlow = Barlow({ subsets: ['latin'], weight: ['500', '600', '700'], varia
 const barlowCondensed = Barlow_Condensed({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-barlow-condensed' })
 
 export const metadata = {
+  metadataBase: new URL('https://vladdystrikers.vercel.app'),
   title: 'Strikers Table',
   description: 'Strikers Huntersville pickup soccer standings',
+  openGraph: {
+    title: 'Strikers Table',
+    description: 'Live standings, ratings and every result. Find your name.',
+    url: '/leaderboard',
+    siteName: 'Strikers',
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image' },
 }
 
 export const viewport = { themeColor: '#0B1020' }
