@@ -582,29 +582,57 @@ export default function AdminPage() {
   const PlayerCard = ({ playerId, source }) => {
     const player = players.find(p => p.id === playerId)
 
-    // Different colors for different sources
-    const bgColor = source === 'teamA' ? '#DBEAFE' : source === 'teamB' ? '#374151' : '#FFFFFF'
-    const textColor = source === 'teamB' ? '#FFFFFF' : '#1F2937'
-    const borderColor = source === 'teamA' ? '#3B82F6' : source === 'teamB' ? '#1F2937' : '#D1D5DB'
+    // Get styles based on source
+    const getCardStyles = () => {
+      if (source === 'teamA') {
+        return {
+          bg: '#FFFFFF',
+          text: '#000000',
+          border: '#3B82F6'
+        }
+      } else if (source === 'teamB') {
+        return {
+          bg: '#374151',
+          text: '#FFFFFF',
+          border: '#374151'
+        }
+      } else {
+        return {
+          bg: '#FFFFFF',
+          text: '#000000',
+          border: '#D1D5DB'
+        }
+      }
+    }
+
+    const styles = getCardStyles()
 
     return (
       <div
         draggable="true"
         onDragStart={(e) => handleDragStart(e, playerId, source)}
         style={{
-          display: 'inline-block',
-          padding: '10px 14px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: '8px 12px',
           margin: '4px',
-          backgroundColor: bgColor,
-          border: `2px solid ${borderColor}`,
+          backgroundColor: styles.bg,
+          border: `2px solid ${styles.border}`,
           borderRadius: '8px',
           cursor: 'move',
           userSelect: 'none',
-          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+          boxShadow: '0 2px 4px rgba(0,0,0,0.15)'
         }}
       >
-        <span style={{ marginRight: '8px', fontSize: '16px' }}>{getCountryFlag(player?.country)}</span>
-        <span style={{ color: textColor, fontWeight: '600', fontSize: '14px' }}>{player?.name}</span>
+        {player?.country && (
+          <span style={{ marginRight: '8px', fontSize: '16px' }}>{getCountryFlag(player.country)}</span>
+        )}
+        <span style={{
+          color: styles.text,
+          fontWeight: '700',
+          fontSize: '14px',
+          textShadow: source === 'teamB' ? 'none' : '0 0 0 #000'
+        }}>{player?.name}</span>
         <span style={{ marginLeft: '10px', display: 'inline-flex', gap: '4px' }}>
           {source === 'unassigned' && (
             <>
