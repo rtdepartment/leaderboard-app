@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import Flag from '@/lib/Flag'
 
 // Complete list of all countries with emoji flags and common abbreviations
 const COUNTRIES = [
@@ -411,12 +412,6 @@ export default function AdminPage() {
     setTimeout(() => setMessage(''), 3000)
   }
 
-  const getCountryFlag = (countryCode) => {
-    if (!countryCode) return ''
-    const country = COUNTRIES.find(c => c.code === countryCode)
-    return country ? country.flag : ''
-  }
-
   const handleDragStart = (e, playerId, source) => {
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('playerId', playerId)
@@ -625,7 +620,7 @@ export default function AdminPage() {
         }}
       >
         {player?.country && (
-          <span style={{ marginRight: '8px', fontSize: '16px' }}>{getCountryFlag(player.country)}</span>
+          <Flag code={player.country} width={20} style={{ marginRight: '8px' }} />
         )}
         <span style={{
           color: styles.text,
@@ -807,7 +802,7 @@ export default function AdminPage() {
           {/* Preview */}
           {newPlayerName && (
             <div className="text-sm text-gray-600">
-              Preview: {getCountryFlag(newPlayerCountry)} {newPlayerName}
+              Preview: <Flag code={newPlayerCountry} width={20} /> {newPlayerName}
             </div>
           )}
         </div>
@@ -833,7 +828,7 @@ export default function AdminPage() {
               {filteredPlayersForCountry.map(player => (
                 <div key={player.id} className="flex items-center justify-between p-2 border rounded hover:bg-gray-50">
                   <div className="flex items-center space-x-2">
-                    <span className="text-lg">{getCountryFlag(player.country)}</span>
+                    <Flag code={player.country} width={20} />
                     <span className="font-medium">{player.name}</span>
                     {!player.country && (
                       <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">No country</span>

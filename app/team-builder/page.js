@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { fetchAllTimeImpactRatings } from '@/lib/impactRating'
+import Flag from '@/lib/Flag'
 
 export default function TeamBuilderPage() {
   const [playerInput, setPlayerInput] = useState('')
@@ -62,13 +63,6 @@ export default function TeamBuilderPage() {
     setLoading(false)
   }
 
-  const getCountryFlag = (countryCode) => {
-    if (!countryCode || countryCode.length !== 2) return ''
-    const codePoints = [...countryCode.toUpperCase()].map(
-      char => 127397 + char.charCodeAt(0)
-    )
-    return String.fromCodePoint(...codePoints)
-  }
 
   // Fuzzy matching function
   const fuzzyMatch = (input, target) => {
@@ -526,7 +520,7 @@ ${getPlayerNames(teamB) || 'No players'}`
           e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'
         }}
       >
-        <span className="text-lg">{getCountryFlag(player.country)}</span>
+        <Flag code={player.country} width={20} reserve />
         <span className="flex-1 text-white font-medium">{player.name}</span>
 
         {showPower && showStats && (

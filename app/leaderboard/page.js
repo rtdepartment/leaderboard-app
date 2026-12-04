@@ -3,12 +3,11 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { fetchSeasons, fetchSeasonData, buildSeasonBoard } from '@/lib/seasonStats'
+import { countryName } from '@/lib/flags'
+import Flag from '@/lib/Flag'
 
 const MIN_GAMES = 5
 
-const flag = code => code && code.length === 2
-  ? String.fromCodePoint(...[...code.toUpperCase()].map(c => 127397 + c.charCodeAt(0)))
-  : ''
 const cap = s => s.replace(/\b\w/g, c => c.toUpperCase())
 const asDate = iso => new Date(`${iso}T12:00:00`)
 const longDate = iso => asDate(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -61,7 +60,7 @@ function PlayerRow({ p, lead, minGames, since, open, onToggle }) {
         <span className="top">
           <span className="rk">{p.rank ?? '–'}</span>
           <span className="nm">
-            {p.country && <span className="fl" aria-hidden="true">{flag(p.country)}</span>}
+            <Flag code={p.country} reserve />
             <span className="who">{p.name}</span>
             {note}
           </span>
@@ -90,6 +89,7 @@ function PlayerRow({ p, lead, minGames, since, open, onToggle }) {
             <span>Team goals per game <b>{p.avg_goals_for.toFixed(2)}</b></span>
             <span>Conceded per game <b>{p.avg_goals_against.toFixed(2)}</b></span>
             <span>Last played <b>{longDate(p.last_played)}</b></span>
+            {p.country && <span>Country <b>{countryName(p.country)}</b></span>}
           </div>
         </div>
       )}

@@ -68,8 +68,8 @@
 .mdb .rk { font: 700 26px/1 var(--cond); color: var(--mu); text-align: center; }
 .mdb .nm { font: 600 18px/1.25 var(--body); display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
 .mdb .nm .who { text-transform: capitalize; overflow-wrap: anywhere; }
-.mdb .nm .fl { font-size: 16px; }
-.mdb .d { font: 600 11px/14px var(--body); color: var(--mu); white-space: nowrap; flex-basis: 100%; }
+.mdb { --flag-w: 20px; }
+.mdb .d { font: 600 11px/14px var(--body); color: var(--mu); white-space: nowrap; flex-basis: 100%; padding-left: calc(var(--flag-w) + 8px); }
 .mdb .d.up { color: var(--win); }
 .mdb .d.dn { color: var(--loss); }
 .mdb .rt { text-align: right; font: 700 32px/1 var(--cond); font-variant-numeric: tabular-nums; }
@@ -126,8 +126,10 @@
   .mdb .row { grid-auto-flow: row dense; min-height: 64px; padding: 8px 24px; }
   .mdb .top, .mdb .cells { display: contents; }
   .mdb .rk { grid-column: 1; }
+  .mdb { --flag-w: 24px; }
   .mdb .nm { grid-column: 2; font-size: 20px; }
-  .mdb .d { flex-basis: auto; }
+  .mdb .thead span:nth-child(2) { padding-left: 32px; }
+  .mdb .d { flex-basis: auto; padding-left: 0; }
   .mdb .rt { grid-column: 9; font-size: 34px; }
   .mdb .rt small { display: none; }
   .mdb .c { text-align: center; }
