@@ -28,7 +28,7 @@ export default function LeaderboardPage() {
     DEF: { title: "Defensive Rating", description: "Avg goals conceded per game" },
     NET: { title: "Net Rating", description: "OFF minus DEF per game" },
     STREAK: { title: "Current Streak", description: "Consecutive W/L results" },
-    POWER: { title: "Impact Rating", description: "Goals per game a player adds, adjusted for teammates and opponents. 50 = average, +40 per goal (0-100)" },
+    POWER: { title: "Impact Rating", description: "Net goals per game (scored minus conceded) a player adds, adjusted for teammates and opponents. Scoring and preventing goals count equally. 50 = average, +40 per net goal (0-100)" },
     LAST: { title: "Last Played", description: "Most recent match date" }
   }
 
