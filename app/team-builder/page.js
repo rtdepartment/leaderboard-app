@@ -180,13 +180,14 @@ export default function TeamBuilderPage() {
     setBalanceError(null)
   }
 
-  // Shape the balancer and summary need: Impact Rating plus the player's
-  // team goals for/against per game (null when he has no games yet).
+  // Shape the balancer and summary need: Impact Rating, games played, and the
+  // player's team goals for/against per game (null when he has no games yet).
   const forBalancer = (playerId) => {
     const p = matchedPlayers.find(m => m.id === playerId)
     return {
       id: playerId,
       rating: p?.power_rating ?? 50,
+      games: p?.stats?.games_played ?? 0,
       goalsFor: p?.stats?.avg_goals_for ?? null,
       goalsAgainst: p?.stats?.avg_goals_against ?? null,
     }
@@ -218,7 +219,8 @@ export default function TeamBuilderPage() {
   const FAIR_MARGIN = 0.25
   const favoredLabel = (favored) => favored === 'A' ? 'Black favored' : favored === 'B' ? 'White favored' : 'Even'
 
-  // Checks every possible 6v6 split and picks the fairest by Impact Rating.
+  // Checks every possible 6v6 split; among those nearly as fair as the best by
+  // Impact Rating, picks the most even mix of newer and strong/weak players.
   const balanceTeams = () => {
     let split
     try {
