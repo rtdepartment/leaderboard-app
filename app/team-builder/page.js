@@ -325,17 +325,12 @@ export default function TeamBuilderPage() {
       }).join('\n')
     }
 
-    const margin = balanceInfo
-      ? `${balanceInfo.expectedMargin.toFixed(2)} goals (${favoredLabel(balanceInfo.favored)})`
-      : 'N/A'
-    const text = `STRIKERS TEAM BALANCE
-Generated: ${new Date().toLocaleString()}
-Expected margin: ${margin}
+    const text = `⚫ BLACK TEAM
 
-⚫ BLACK TEAM (avg Impact ${balanceInfo?.teamAAvg ?? 0})
 ${getPlayerNames(teamA) || 'No players'}
 
-⚪ WHITE TEAM (avg Impact ${balanceInfo?.teamBAvg ?? 0})
+⚪ WHITE TEAM
+
 ${getPlayerNames(teamB) || 'No players'}`
 
     navigator.clipboard.writeText(text).then(() => {
