@@ -332,10 +332,10 @@ export default function TeamBuilderPage() {
 Generated: ${new Date().toLocaleString()}
 Expected margin: ${margin}
 
-BLACK TEAM (avg Impact ${balanceInfo?.teamAAvg ?? 0})
+⚫ BLACK TEAM (avg Impact ${balanceInfo?.teamAAvg ?? 0})
 ${getPlayerNames(teamA) || 'No players'}
 
-WHITE TEAM (avg Impact ${balanceInfo?.teamBAvg ?? 0})
+⚪ WHITE TEAM (avg Impact ${balanceInfo?.teamBAvg ?? 0})
 ${getPlayerNames(teamB) || 'No players'}`
 
     navigator.clipboard.writeText(text).then(() => {
