@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { fetchSeasons, fetchSeasonData, buildSeasonBoard } from '@/lib/seasonStats'
 import { countryName } from '@/lib/flags'
-import Flag from '@/lib/Flag'
+import PlayerMark, { PlayerPhoto } from '@/lib/PlayerMark'
 
 const MIN_GAMES = 5
 
@@ -64,7 +64,7 @@ function PlayerRow({ p, lead, minGames, since, final, open, onToggle }) {
         <span className="top">
           <span className="rk">{p.rank ?? '–'}</span>
           <span className="nm">
-            <Flag code={p.country} reserve />
+            <PlayerMark id={p.player_id} name={p.name} country={p.country} reserve />
             <span className="who">{p.name}</span>
             {note}
           </span>
@@ -79,6 +79,7 @@ function PlayerRow({ p, lead, minGames, since, final, open, onToggle }) {
       </button>
       {open && (
         <div className="more">
+          <PlayerPhoto id={p.player_id} name={p.name} />
           <h3>Last {p.recent.length} game{p.recent.length === 1 ? '' : 's'}</h3>
           <div className="games">
             {p.recent.map((g, i) => (
@@ -228,7 +229,7 @@ export default function LeaderboardPage() {
                       <h3><Shirt dark={team === 'Black'} />{team}{won && <span className="won">Won</span>}</h3>
                       <ul>
                         {lineup.map(pl => (
-                          <li key={pl.player_id}><span className="who">{pl.name}</span><Flag code={pl.country} width={20} /></li>
+                          <li key={pl.player_id}><span className="who">{pl.name}</span><PlayerMark id={pl.player_id} name={pl.name} country={pl.country} width={20} /></li>
                         ))}
                       </ul>
                     </div>
