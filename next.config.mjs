@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
-};
+  async redirects() {
+    return [
+      { source: '/', destination: '/leaderboard', permanent: false },
+      // Its player and country tools are all on /admin.
+      { source: '/admin/players', destination: '/admin', permanent: false },
+    ]
+  },
+}
 
-export default nextConfig;
+export default nextConfig

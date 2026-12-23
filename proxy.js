@@ -1,27 +1,12 @@
 import { NextResponse } from 'next/server'
+import { isAdmin, unauthorized } from './lib/adminAuth.js'
 
-// shortcut: password prompt only; the public Supabase key can still write directly. Upgrade to server-side writes + RLS if abuse appears.
+// Password prompt for the admin pages and the admin API. The database itself
+// only accepts changes from the server's secret key.
 export function proxy(request) {
-  const expected = process.env.ADMIN_PASSWORD
-  const header = request.headers.get('authorization') || ''
-
-  if (expected && header.startsWith('Basic ')) {
-    try {
-      const decoded = atob(header.slice(6))
-      const password = decoded.slice(decoded.indexOf(':') + 1)
-      if (password === expected) return NextResponse.next()
-    } catch {
-      // Malformed header: fall through to the prompt.
-    }
-  }
-
-  // Fails closed: with no ADMIN_PASSWORD set, nobody gets in.
-  return new NextResponse('Admin password required', {
-    status: 401,
-    headers: { 'WWW-Authenticate': 'Basic realm="Strikers Admin", charset="UTF-8"' },
-  })
+  return isAdmin(request.headers.get('authorization')) ? NextResponse.next() : unauthorized()
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*'],
+  matcher: ['/admin', '/admin/:path*', '/api/admin/:path*'],
 }

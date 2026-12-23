@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import Flag from '@/lib/Flag'
+import { adminApi } from '@/lib/adminApi'
+import { localToday } from '@/lib/dates'
 
 // Complete list of all countries with emoji flags and common abbreviations
 const COUNTRIES = [
@@ -337,7 +339,7 @@ export default function AdminPage() {
   const [unassigned, setUnassigned] = useState([])
   const [teamAScore, setTeamAScore] = useState('')
   const [teamBScore, setTeamBScore] = useState('')
-  const [gameDate, setGameDate] = useState(new Date().toISOString().split('T')[0])
+  const [gameDate, setGameDate] = useState(localToday())
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [playerFilter, setPlayerFilter] = useState('')
@@ -371,22 +373,15 @@ export default function AdminPage() {
     if (!newPlayerName.trim()) return
 
     setLoading(true)
-    const { data, error } = await supabase
-      .from('players')
-      .insert([{ 
-        name: newPlayerName.trim(),
-        country: newPlayerCountry || null
-      }])
-      .select()
-
-    if (error) {
-      setMessage(`Error: ${error.message}`)
-    } else {
+    try {
+      await adminApi('players', 'POST', { name: newPlayerName, country: newPlayerCountry || null })
       const countryFlag = newPlayerCountry ? COUNTRIES.find(c => c.code === newPlayerCountry)?.flag : ''
       setMessage(`Added player: ${countryFlag} ${newPlayerName}`)
       setNewPlayerName('')
       setNewPlayerCountry('')
       fetchPlayers()
+    } catch (error) {
+      setMessage(`Error: ${error.message}`)
     }
     setLoading(false)
     setTimeout(() => setMessage(''), 3000)
@@ -394,19 +389,15 @@ export default function AdminPage() {
 
   const updatePlayerCountry = async (playerId, countryCode) => {
     setLoading(true)
-    const { error } = await supabase
-      .from('players')
-      .update({ country: countryCode || null })
-      .eq('id', playerId)
-
-    if (error) {
-      setMessage(`Error: ${error.message}`)
-    } else {
+    try {
+      await adminApi('players', 'PATCH', { id: playerId, country: countryCode || null })
       const player = players.find(p => p.id === playerId)
       const country = COUNTRIES.find(c => c.code === countryCode)
       setMessage(`Updated ${player.name}: ${country ? country.flag : 'No country'}`)
       fetchPlayers()
       setEditMode({ ...editMode, [playerId]: false })
+    } catch (error) {
+      setMessage(`Error: ${error.message}`)
     }
     setLoading(false)
     setTimeout(() => setMessage(''), 3000)
@@ -519,54 +510,28 @@ export default function AdminPage() {
 
     setLoading(true)
 
-    const { data: seasonData } = await supabase
-      .from('seasons')
-      .select('id')
-      .eq('is_current', true)
-      .single()
-
-    const { data: gameData, error: gameError } = await supabase
-      .from('games')
-      .insert([{
-        season_id: seasonData.id,
-        game_date: gameDate,
-        team_a_score: parseInt(teamAScore),
-        team_b_score: parseInt(teamBScore)
-      }])
-      .select()
-      .single()
-
-    if (gameError) {
-      setMessage(`Error creating game: ${gameError.message}`)
-      setLoading(false)
-      return
+    const game = {
+      date: gameDate,
+      whiteScore: Number(teamAScore),
+      blackScore: Number(teamBScore),
+      whiteIds: teamA,
+      blackIds: teamB,
     }
-
-    const gamePlayers = [
-      ...teamA.map(playerId => ({
-        game_id: gameData.id,
-        player_id: playerId,
-        team: 'A'
-      })),
-      ...teamB.map(playerId => ({
-        game_id: gameData.id,
-        player_id: playerId,
-        team: 'B'
-      }))
-    ]
-
-    const { error: playersError } = await supabase
-      .from('game_players')
-      .insert(gamePlayers)
-
-    if (playersError) {
-      setMessage(`Error adding players: ${playersError.message}`)
-    } else {
+    try {
+      try {
+        await adminApi('games', 'POST', game)
+      } catch (error) {
+        // 409: a game on this date exists. Save a second one only if that is meant.
+        if (error.status !== 409 || !window.confirm(`${error.message}. Save this as a second game that day?`)) throw error
+        await adminApi('games', 'POST', { ...game, secondGame: true })
+      }
       setMessage('Game recorded successfully!')
       resetTeams()
       setTeamAScore('')
       setTeamBScore('')
-      setGameDate(new Date().toISOString().split('T')[0])
+      setGameDate(localToday())
+    } catch (error) {
+      setMessage(`Error: ${error.message}`)
     }
 
     setLoading(false)

@@ -867,7 +867,7 @@ ${getPlayerNames(teamB) || 'No players'}`
                   <div className="text-4xl mb-4">⚽</div>
                   <h3 className="text-lg font-semibold text-white mb-2">No Players Yet</h3>
                   <p className="text-sm text-neutral-400 max-w-md mx-auto">
-                    Paste player names in the input box on the left, then click "Match Players" to find them in the database.
+                    Paste player names in the input box on the left, then click Match Players to find them in the database.
                   </p>
                 </div>
               )}
