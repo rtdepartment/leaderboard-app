@@ -54,13 +54,13 @@ test('rivals: need 5 games against each other', () => {
   assert.equal(p.favoriteOpponent, null)
   assert.equal(p.nemesis, null)
   assert.equal(season({ 2: 'WWWWW' }).favoriteOpponent.player_id, 2)
-  assert.equal(season({ 3: 'LLLLL' }).nemesis.player_id, 3)
+  assert.equal(season({ 2: 'WWWWW', 3: 'LLLLL' }).nemesis.player_id, 3)
 })
 
 test('rivals: a longer record beats a short perfect one', () => {
   const p = season({ 2: 'WWWWW', 3: 'WWWWWWWWWWWLD' })
   assert.equal(p.favoriteOpponent.player_id, 3)
-  assert.equal(season({ 2: 'LLLLL', 3: 'LLLLLLLLLLLWD' }).nemesis.player_id, 3)
+  assert.equal(season({ 2: 'LLLLL', 3: 'LLLLLLLLLLLWD', 4: 'WWWWW' }).nemesis.player_id, 3)
 })
 
 test('rivals: a favorite needs a winning record and a nemesis a losing one', () => {
@@ -70,6 +70,12 @@ test('rivals: a favorite needs a winning record and a nemesis a losing one', () 
   const winner = season({ 2: 'WWWLL', 3: 'WWWWW' })
   assert.equal(winner.favoriteOpponent.player_id, 3)
   assert.equal(winner.nemesis, null)
+})
+
+test('rivals: no nemesis for a player without a favorite opponent', () => {
+  const p = season({ 2: 'WWWW', 3: 'LLLLL' })
+  assert.equal(p.favoriteOpponent, null)
+  assert.equal(p.nemesis, null)
 })
 
 test('rivals: carry the record, team goals and every game, newest first', () => {

@@ -116,7 +116,8 @@ export default async function PlayerPage({ params }) {
             ))}
           </div>
           <p className="foot">
-            Best teammate needs at least {MIN_TOGETHER} games together and goes by average goal difference. Favorite opponent and nemesis are the best and worst records against one player, after at least {MIN_RIVAL_GAMES} games. Longer records count for more.
+            Best teammate needs at least {MIN_TOGETHER} games together and goes by average goal difference.
+            {rivals.length > 0 && ` Favorite opponent and nemesis are the best and worst records against one player, after at least ${MIN_RIVAL_GAMES} games. Longer records count for more.`}
           </p>
         </>
       )}
