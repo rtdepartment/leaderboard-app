@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import Flag from '@/lib/Flag'
 import { adminApi } from '@/lib/adminApi'
-import { localToday } from '@/lib/dates'
+import { localToday, longDate } from '@/lib/dates'
 
 // Complete list of all countries with emoji flags and common abbreviations
 const COUNTRIES = [
@@ -340,6 +341,8 @@ export default function AdminPage() {
   const [teamAScore, setTeamAScore] = useState('')
   const [teamBScore, setTeamBScore] = useState('')
   const [gameDate, setGameDate] = useState(localToday())
+  const [plans, setPlans] = useState([]) // teams saved in the Team Balancer, no score yet
+  const [planId, setPlanId] = useState(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [playerFilter, setPlayerFilter] = useState('')
@@ -348,10 +351,6 @@ export default function AdminPage() {
   const [showCountryManager, setShowCountryManager] = useState(false)
   const [editMode, setEditMode] = useState({})
   const [countrySearchTerm, setCountrySearchTerm] = useState('')
-
-  useEffect(() => {
-    fetchPlayers()
-  }, [])
 
   const fetchPlayers = async () => {
     const { data, error } = await supabase
@@ -364,8 +363,36 @@ export default function AdminPage() {
       console.error('Error fetching players:', error)
     } else {
       setPlayers(data || [])
-      setUnassigned(data?.map(p => p.id) || [])
+      // Adding a player must not put someone who is already on a team back in the list.
+      const onTeam = new Set([...teamA, ...teamB])
+      setUnassigned((data || []).map(p => p.id).filter(id => !onTeam.has(id)))
     }
+  }
+
+  const fetchPlans = async () => {
+    try {
+      setPlans((await adminApi('plans')).open)
+    } catch (error) {
+      setMessage(`Error: could not load the saved teams (${error.message})`)
+    }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once, after the page opens
+    fetchPlayers()
+    fetchPlans()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Fills the line-ups with the teams saved in the Team Balancer.
+  const loadPlan = (plan) => {
+    const picked = new Set([...plan.white_ids, ...plan.black_ids])
+    setTeamA(plan.white_ids)
+    setTeamB(plan.black_ids)
+    setUnassigned(sortPlayersByName(players.map(p => p.id).filter(id => !picked.has(id))))
+    setGameDate(plan.game_date)
+    setPlanId(plan.id)
+    setPlayerFilter('')
   }
 
   const addPlayer = async (e) => {
@@ -492,6 +519,7 @@ export default function AdminPage() {
     setUnassigned(sortPlayersByName(allPlayers))
     setTeamA([])
     setTeamB([])
+    setPlanId(null)
     setPlayerFilter('')
   }
 
@@ -516,6 +544,7 @@ export default function AdminPage() {
       blackScore: Number(teamBScore),
       whiteIds: teamA,
       blackIds: teamB,
+      planId,
     }
     try {
       try {
@@ -527,6 +556,7 @@ export default function AdminPage() {
       }
       setMessage('Game recorded successfully!')
       resetTeams()
+      fetchPlans()
       setTeamAScore('')
       setTeamBScore('')
       setGameDate(localToday())
@@ -716,9 +746,12 @@ export default function AdminPage() {
   )
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen bg-gray-50 p-4 text-gray-900" style={{ colorScheme: 'light' }}>
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Admin Panel</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
+          <h1 className="text-3xl font-bold">Admin Panel</h1>
+          <Link href="/admin/teams" className="px-4 py-3 rounded-lg bg-gray-900 text-white text-sm font-semibold">Team Balancer with your estimates →</Link>
+        </div>
 
         {message && (
           <div className={`mb-4 p-3 rounded ${message.includes('Error') ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
@@ -851,6 +884,18 @@ export default function AdminPage() {
               </button>
             </div>
           </div>
+
+          {plans.length > 0 && (
+            <div className="bg-green-50 border border-green-300 rounded-lg p-3 text-sm text-green-900 mb-4 flex flex-wrap items-center gap-3">
+              <span>Teams saved in the Team Balancer:</span>
+              {plans.map(plan => (
+                <button key={plan.id} type="button" onClick={() => loadPlan(plan)} disabled={planId === plan.id || players.length === 0}
+                  className="px-4 min-h-11 bg-green-700 text-white rounded font-semibold hover:bg-green-800 disabled:opacity-60">
+                  {planId === plan.id ? `${longDate(plan.game_date)} loaded. Enter the score below.` : `Load ${longDate(plan.game_date)}`}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800 mb-4">
             💡 <strong>Quick buttons:</strong>{' '}

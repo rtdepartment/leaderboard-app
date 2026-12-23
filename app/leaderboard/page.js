@@ -2,16 +2,15 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { fetchSeasons, fetchSeasonData, buildSeasonBoard } from '@/lib/seasonStats'
+import Link from 'next/link'
+import { fetchSeasons, fetchSeasonData, buildSeasonBoard, MIN_RANKED_GAMES as MIN_GAMES } from '@/lib/seasonStats'
 import { countryName } from '@/lib/flags'
 import PlayerMark, { PlayerPhoto } from '@/lib/PlayerMark'
+import { longDate, shortDate } from '@/lib/dates'
+import { Shirt } from '@/lib/matchday'
+import { votingOpen } from '@/lib/motm'
+import { cap } from '@/lib/names'
 
-const MIN_GAMES = 5
-
-const cap = s => s.replace(/\b\w/g, c => c.toUpperCase())
-const asDate = iso => new Date(`${iso}T12:00:00`)
-const longDate = iso => asDate(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-const shortDate = iso => asDate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const signed = n => (n > 0 ? '+' : '') + n
 const streakText = s => {
   if (!s || s === '-') return '–'
@@ -19,18 +18,6 @@ const streakText = s => {
   return `${word} ${s.slice(1)}`
 }
 const record = p => `${p.wins}-${p.losses}-${p.ties}`
-
-function Shirt({ dark }) {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      <path
-        d="M8 3 4 5.5 2 10l3.2 1.4L6 10v11h12V10l.8 1.4L22 10l-2-4.5L16 3c-.6 1.4-2.1 2.4-4 2.4S8.6 4.4 8 3Z"
-        fill={dark ? '#05070D' : '#F5F7FA'} stroke={dark ? '#AAB5C7' : '#F5F7FA'}
-        strokeWidth="1.5" strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
 
 function PlayerRow({ p, lead, minGames, since, final, open, onToggle }) {
   const change = p.rating_change
@@ -96,6 +83,7 @@ function PlayerRow({ p, lead, minGames, since, final, open, onToggle }) {
             <span>Last played <b>{longDate(p.last_played)}</b></span>
             {p.country && <span>Country <b>{countryName(p.country)}</b></span>}
           </div>
+          <Link className="full" href={`/players/${p.player_id}`}>Full profile →</Link>
         </div>
       )}
     </div>
@@ -184,7 +172,10 @@ export default function LeaderboardPage() {
               <h1>Strikers <b>/</b> Table</h1>
               <div className="sub">Huntersville · Tue &amp; Thu 7pm{seasonName && ` · ${seasonName}`}</div>
             </div>
-            <a className="tb" href="/team-builder">Team Balancer →</a>
+            <nav className="mnav" aria-label="Site">
+              <Link className="tb" href="/games">All games →</Link>
+              <Link className="tb" href="/team-builder">Team Balancer →</Link>
+            </nav>
           </div>
           <div className="util">
             <label className="sel">
@@ -194,7 +185,8 @@ export default function LeaderboardPage() {
             </label>
             <input className="search" type="search" placeholder="Find your name" aria-label="Find your name"
               value={query} onChange={e => setQuery(e.target.value)} />
-            <a className="tb dk" href="/team-builder">Team Balancer →</a>
+            <Link className="tb dk" href="/games">All games →</Link>
+            <Link className="tb dk" href="/team-builder">Team Balancer →</Link>
           </div>
         </div>
 
@@ -236,6 +228,10 @@ export default function LeaderboardPage() {
                   ))}
                 </div>
               </div>
+            </div>
+            <div className="tolinks">
+              {votingOpen(last) && <Link className="lime" href={`/games/${last.id}`}>Vote for player of the match →</Link>}
+              <Link href={`/games/${last.id}`}>Full result and share card →</Link>
             </div>
           </section>
         )}
