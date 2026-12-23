@@ -28,7 +28,6 @@
 .mdb .chg.dn { color: var(--loss); }
 
 .mdb .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 16px; }
-.mdb .tiles.two { grid-template-columns: 1fr 1fr; }
 .mdb .tile { display: block; color: inherit; text-decoration: none; min-width: 0; }
 .mdb .tile b { display: block; margin: 4px 0 2px; font: 700 26px/1.1 var(--cond); font-variant-numeric: tabular-nums; }
 .mdb .tiles.three .tile { display: flex; flex-direction: column; gap: 2px; min-height: 44px; font: 600 16px/1.3 var(--body); }
@@ -69,6 +68,54 @@
 .mdb .share .main { background: var(--lime); border-color: var(--lime); color: var(--bg); font-weight: 700; }
 .mdb .share [role=status] { color: var(--mu); font-size: 13px; }
 .mdb .pn { display: flex; justify-content: space-between; margin-top: 12px; }
+
+/* Best teammate and rivals on a player page */
+.mdb .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mdb .mate { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; --flag-w: 20px; }
+.mdb .mate b { display: flex; align-items: center; gap: 8px; margin-top: 2px; font: 700 24px/1.1 var(--cond); font-variant-numeric: tabular-nums; }
+.mdb .mate .r { flex: none; text-align: right; }
+.mdb .mate .r b { justify-content: flex-end; }
+.mdb .mate:hover .who { text-decoration: underline; }
+
+.mdb .rivals { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start; margin-bottom: 12px; }
+@media (min-width: 740px) { .mdb .rivals:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; } }
+.mdb .rival { container-type: inline-size; border-radius: 12px; overflow: hidden; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(3, 6, 16, .45); --flag-w: 20px; }
+.mdb .rival summary { display: block; position: relative; list-style: none; cursor: pointer; }
+.mdb .rival summary::-webkit-details-marker { display: none; }
+.mdb .rival summary:focus-visible { outline: 3px solid var(--lime); outline-offset: -3px; border-radius: 12px; }
+.mdb .rival .stage { display: block; position: relative; height: 180px; overflow: hidden; background: #132044; color: #F5F7FA; }
+.mdb .rival .pitch { position: absolute; inset: 0; display: block; width: 100%; height: 180px; }
+.mdb .rival .tag { position: absolute; top: 0; left: 50%; width: 172px; height: 32px; margin-left: -86px; display: grid; place-items: center; padding-bottom: 5px; font: 800 16px/1 var(--cond); letter-spacing: .5px; text-transform: uppercase; color: var(--bg); }
+.mdb .rival.fav .tag { background: var(--win); clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+.mdb .rival.nem .tag { background: var(--loss); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+.mdb .rival .wins, .mdb .rival .dash { position: absolute; left: 0; right: 0; text-align: center; }
+.mdb .rival .wins { top: 42px; font: 700 13px/1 var(--body); color: #DCE6FA; }
+.mdb .rival .dash { top: 96px; transform: translateY(-54%); font: 700 44px/1 var(--cond); }
+.mdb .rival .s { position: absolute; top: 40px; left: 0; width: 50%; padding: 0 6px; text-align: center; }
+.mdb .rival .s ~ .s { left: 50%; }
+.mdb .rival .s b { display: block; font: 800 104px/100px var(--cond); letter-spacing: -2px; text-shadow: 0 3px 0 rgba(7, 12, 30, .35); }
+.mdb .rival .n { display: flex; align-items: center; justify-content: center; gap: 7px; font: 700 23px/28px var(--cond); }
+.mdb .rival .n.long { font-size: 20px; line-height: 20px; min-height: 28px; }
+@container (max-width: 330px) { .mdb .rival .s b { font-size: 88px; } }
+.mdb .rival .rfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px; font: 500 14px var(--body); color: var(--mu); }
+.mdb .rival .see { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--blue); }
+.mdb .rival summary:hover .see { text-decoration: underline; text-underline-offset: 3px; }
+.mdb .rival .see svg { transition: transform .2s; }
+.mdb .rival[open] .see svg { transform: rotate(180deg); }
+.mdb .rival .see .c, .mdb .rival[open] .see .o { display: none; }
+.mdb .rival[open] .see .c { display: inline; }
+.mdb .rival .led { position: relative; padding: 0 16px 4px; font: 500 15px/1.3 var(--body); }
+.mdb .rival .led::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1.5px solid rgba(255, 255, 255, .07); transform-origin: top; }
+.mdb .rival .led > * { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.mdb .rival .led p { color: var(--mu); }
+.mdb .rival .led b { margin-left: auto; font: 700 20px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--tx); }
+.mdb .rival .res { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 6px; font: 800 14px/1 var(--cond); color: var(--bg); background: var(--mu); }
+.mdb .rival .res.W { background: var(--win); }
+.mdb .rival .res.L { background: var(--loss); }
+.mdb .rival .led a:hover { text-decoration: underline; }
+.mdb .rival .led .topage { font-weight: 600; color: var(--blue); }
+@keyframes rival-line { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: no-preference) { .mdb .rival[open] .led::before { animation: rival-line .22s ease-out; } }
 
 /* Leaderboard links */
 .mdb .mast { flex-wrap: wrap; padding-top: 8px; }

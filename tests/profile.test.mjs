@@ -29,14 +29,64 @@ test('profile: totals, colours and newest game first', () => {
   ])
 })
 
-test('profile: best teammate and toughest opponent need 3 games together', () => {
+test('profile: best teammate needs 3 games together', () => {
   const p = playerProfile(1, players, games, gamePlayers)
   assert.deepEqual(p.bestTeammate, { player_id: 2, name: 'p2', country: null, games: 3, wins: 2, losses: 0, draws: 1, goalDiff: 10 })
-  // p2 has the worst result against p1 (-2) but only one game, so he does not
-  // count. p4 (+8 in 3 games) was tougher than p3 (+10 in 3 games).
-  assert.equal(p.toughestOpponent.player_id, 4)
-  assert.deepEqual([p.toughestOpponent.wins, p.toughestOpponent.losses, p.toughestOpponent.draws], [2, 1, 0])
   assert.equal(playerProfile(5, players, games, gamePlayers).bestTeammate, null)
+})
+
+// Player 1 in White against one opponent per entry: { 2: 'WWL' } is three games.
+function season(results) {
+  const gs = [], gps = []
+  let id = 0
+  for (const [opponent, letters] of Object.entries(results)) {
+    for (const r of letters) {
+      id++
+      gs.push(game(id, `2026-11-${String(id).padStart(2, '0')}`, r === 'W' ? 5 : 3, r === 'L' ? 6 : 3))
+      gps.push(...lineup(id, [1], [Number(opponent)]))
+    }
+  }
+  return playerProfile(1, players, gs, gps)
+}
+
+test('rivals: need 5 games against each other', () => {
+  const p = season({ 2: 'WWWW', 3: 'LLLL' })
+  assert.equal(p.favoriteOpponent, null)
+  assert.equal(p.nemesis, null)
+  assert.equal(season({ 2: 'WWWWW' }).favoriteOpponent.player_id, 2)
+  assert.equal(season({ 3: 'LLLLL' }).nemesis.player_id, 3)
+})
+
+test('rivals: a longer record beats a short perfect one', () => {
+  const p = season({ 2: 'WWWWW', 3: 'WWWWWWWWWWWLD' })
+  assert.equal(p.favoriteOpponent.player_id, 3)
+  assert.equal(season({ 2: 'LLLLL', 3: 'LLLLLLLLLLLWD' }).nemesis.player_id, 3)
+})
+
+test('rivals: a favorite needs a winning record and a nemesis a losing one', () => {
+  const even = season({ 2: 'WWLLD' })
+  assert.equal(even.favoriteOpponent, null)
+  assert.equal(even.nemesis, null)
+  const winner = season({ 2: 'WWWLL', 3: 'WWWWW' })
+  assert.equal(winner.favoriteOpponent.player_id, 3)
+  assert.equal(winner.nemesis, null)
+})
+
+test('rivals: carry the record, team goals and every game, newest first', () => {
+  const p = season({ 3: 'LLWLD', 2: 'WWWWW' }).nemesis
+  assert.deepEqual([p.name, p.games, p.wins, p.losses, p.draws], ['p3', 5, 1, 3, 1])
+  assert.deepEqual([p.goalsFor, p.goalsAgainst], [17, 24])
+  assert.deepEqual(p.history.map(g => g.result).join(''), 'DLWLL')
+  const [last] = p.history
+  assert.deepEqual([last.date, last.for, last.against], ['2026-11-10', 3, 3])
+})
+
+test('rivals: games on the same team do not count', () => {
+  const gs = [], gps = []
+  for (let id = 1; id <= 6; id++) { gs.push(game(id, `2026-11-0${id}`, 5, 1)); gps.push(...lineup(id, [1, 2], [3])) }
+  const p = playerProfile(1, players, gs, gps)
+  assert.equal(p.favoriteOpponent.player_id, 3)
+  assert.equal(playerProfile(3, players, gs, gps).favoriteOpponent, null)
 })
 
 test('profile: a player with no games has empty totals', () => {
